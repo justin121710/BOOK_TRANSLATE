@@ -1,3 +1,4 @@
+import { settings } from '../state/settings.js';
 import { setTitle, go } from '../ui/router.js';
 import { askConfirm, askText, askTextarea } from '../ui/dialog.js';
 import { toast, ok, bad, pending } from '../ui/toast.js';
@@ -521,6 +522,13 @@ export default async function pageView(root, { id }) {
     });
     if (instruction === null) return;
 
+    if (settings.provider === 'openai') {
+      try {
+        const { workspace } = await import('./openai.js');
+        await workspace(project, [current], {block:b, instruction:instruction.trim()}, showPreview);
+      } catch (e) { bad(e.message); }
+      return;
+    }
     const p = pending('重跑中…');
     try {
       const { retranslateBlock } = await import('../translate/index.js');

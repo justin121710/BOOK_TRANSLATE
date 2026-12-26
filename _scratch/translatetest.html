@@ -62,7 +62,7 @@ window.fetch = async (url, init) => {
       usageMetadata: { promptTokenCount: 1100, candidatesTokenCount: 380 },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  return realFetch(url, init);
+  throw new Error('未預期的外部請求');
 };
 
 /* ---------- 造測試資料 ---------- */
@@ -233,6 +233,7 @@ log('\n【8】切換到 Gemini');
 {
   const savedProvider = settings.provider;
   const savedGKey = settings.geminiKey;
+  const savedModel = settings.geminiModel;
   settings.provider = 'gemini';
   settings.geminiKey = 'FAKE-GEMINI-KEY-FOR-LOCAL-TEST';
   settings.geminiModel = 'gemini-2.5-flash';
@@ -273,11 +274,15 @@ log('\n【8】切換到 Gemini');
 
   settings.provider = savedProvider;
   settings.geminiKey = savedGKey;
+  settings.geminiModel = savedModel;
 }
 
 log('\n【9】Gemini 模型清單只留支援 generateContent 的');
 {
-  const models = await gemini.listModels();
+  const previous = settings.geminiKey;
+  settings.geminiKey = 'MOCK-ONLY';
+  let models;
+  try { models = await gemini.listModels(); } finally { settings.geminiKey = previous; }
   ok(models.length === 1, '過濾掉只支援 embedContent 的模型', String(models.length));
   ok(models[0].id === 'gemini-2.5-flash', 'models/ 前綴已去掉', models[0].id);
 }

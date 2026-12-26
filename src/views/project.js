@@ -121,6 +121,30 @@ export default async function projectView(root, { id }) {
   const toolsRow = document.createElement('div');
   toolsRow.className = 'row-gap';
   toolsRow.append(ocrBtn, trBtn, pdfBtn);
+  async function solWorkspace(pages, options = {}) {
+    try {
+      const { workspace } = await import('./openai.js');
+      await workspace(project, pages, options, paint);
+    } catch (e) { bad(e.message); }
+  }
+  if (settings.provider === 'openai') {
+    trBtn.querySelector('span').textContent = '預覽翻譯費用';
+    toolsRow.append(action('選頁或查詢工作', async () => {
+      if (await db.get('meta', 'sol-job:' + project.id)) return solWorkspace([]);
+      const range = await askText('選擇待翻譯頁碼', {placeholder:'例如 1-3 或 5'});
+      if (range === null) return;
+      const m = range.trim().match(/^(\d+)(?:-(\d+))?$/);
+      if (!m || +m[1]<1 || +(m[2]||m[1])<+m[1]) return bad('頁碼格式錯誤');
+      const subset = (await listPages(project.id)).filter(p => p.index+1>=+m[1] && p.index+1<=+(m[2]||m[1]) && ['ocr','failed'].includes(p.status));
+      await solWorkspace(subset);
+    }, 'translate'));
+    if (settings.reviewEnabled) toolsRow.append(action('獨立審查', async () => {
+      const n = await askText('審查已翻譯的頁碼', {placeholder:'例如 5'});
+      if (n === null) return;
+      const pages = (await listPages(project.id)).filter(p => p.index+1===Number(n));
+      await solWorkspace(pages, {audit:true});
+    }, 'translate'));
+  }
   tools.append(toolsTitle, toolsRow);
 
   /* 批次處理中途要停得下來。
@@ -435,6 +459,7 @@ export default async function projectView(root, { id }) {
         : '沒有待翻譯的頁面');
       return;
     }
+    if (settings.provider === 'openai') return solWorkspace(todo);
     const p0 = pending('估算費用…');
     let est, tr;
     try {

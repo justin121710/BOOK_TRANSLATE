@@ -2,7 +2,7 @@ import { tpl, setTitle, go, toolTabs } from '../ui/router.js';
 import { toast, bad, pending } from '../ui/toast.js';
 import { askText, askConfirm } from '../ui/dialog.js';
 import { icon } from '../ui/icons.js';
-import { hasKeys, missingKeys } from '../state/settings.js';
+import { settings, hasKeys, missingKeys } from '../state/settings.js';
 import * as db from '../state/db.js';
 import { queueProjectPdf } from './project.js';
 import { TARGET_LANGUAGES, targetLanguage } from '../translate/languages.js';
@@ -52,7 +52,7 @@ export default async function homeView(root) {
     const warn = $('keyWarn');
     warn.hidden = false;
     warn.firstChild.textContent =
-      `尚未設定 ${missingKeys().join(' 與 ')} 金鑰，無法開始翻譯。`;
+      settings.provider === 'openai' ? '影像辨識需要 Google Vision 金鑰。OpenAI 可先預覽費用。' : `尚未設定 ${missingKeys().join(' 與 ')} 金鑰，無法開始翻譯。`;
   }
 
   /* ---------- 備份與還原 ---------- */

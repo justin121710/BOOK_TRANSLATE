@@ -1,5 +1,7 @@
 # 書籍翻譯器 BOOK_TRANSLATE
 
+新安裝預選 **GPT-6.2 Sol 中等推理**。多頁預選 Batch，單頁使用即時預覽。GitHub Pages 僅提供 OpenAI 預覽，Claude 與 Gemini 可照常選用。詳見 [OpenAI 本機整合、測試及試驗限制](docs/openai-sol.md)。
+
 首頁提供「翻譯並重製 PDF」與「加上文字層」兩種工具。翻譯會自動判斷來源語言，可選擇繁體中文、簡體中文、英文或日文作為目標；目標語言跟著書籍專案保存。英文譯文使用橫排。
 
 首頁也可用「PDF 加上文字層」保留原 PDF 的圖表與原頁版面，加入可搜尋、
@@ -59,7 +61,7 @@ Service worker 與瀏覽器的模組快取都會讓你改了程式碼卻看到�
 | M7 預覽比對、單塊重跑、匯出選項 | ✅ 完成 |
 | M8 EPUB 獨立路徑 | ✅ 完成 |
 
-所有里程碑完成。測試總表：`_scratch/runall.html`（6 份、不消耗 API 額度）。
+所有里程碑完成。測試總表：`_scratch/runall.html`（8 份，使用模擬回應）。
 
 M1 附帶已驗證的字型管線（`src/pdf/fonts.js`）：
 16MB 可變 TTF → harfbuzz 子集化 → pdf-lib 嵌入，實測在瀏覽器內
@@ -122,21 +124,24 @@ _scratch/layouttest.html  直排排版測試（含標點位置的放大視覺檢
 _scratch/exporttest.html  端到端匯出測試：造假頁 → 偵測圖片 → 產生 PDF → 讀回驗證
 _scratch/backuptest.html  備份還原來回一趟的驗證
 _scratch/epubtest.html    EPUB 解析與分頁驗證
-_scratch/runall.html      測試總表，一次跑完全部六份
+_scratch/runall.html      測試總表，一次跑完全部八份
 ```
 
 ---
 
 ## 使用前要準備
 
-兩組自帶的 API 金鑰，在 App 的設定頁填入，只存在本機瀏覽器：
+依功能選擇服務。OpenAI 預覽不需要金鑰。
 
 1. **Google Cloud Vision** — OCR 與版面座標。
    取得與鎖定金鑰的完整步驟見 **[docs/google-vision-setup.md](docs/google-vision-setup.md)**。
 2. **Anthropic Claude** — 翻譯與版面語意判讀。
    到 [Anthropic Console](https://console.anthropic.com/settings/keys) 建立金鑰。
 
-金鑰只存在你這台裝置的瀏覽器 localStorage，不會進入 repo，也不會上傳到任何伺服器。
+3. **Gemini** — 可沿用有對應權限的 Google 金鑰。
+4. **OpenAI** — 金鑰僅從本機服務環境載入，請勿放入瀏覽器或 Git。
+
+Google、Gemini 及 Claude 的金鑰沿用瀏覽器 localStorage。
 `tools/check-secrets.mjs` 會在每次 commit 前掃描，擋住手滑把金鑰寫進程式碼的情況
 （已安裝為 `.git/hooks/pre-commit`）。
 

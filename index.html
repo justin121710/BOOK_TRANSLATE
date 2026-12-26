@@ -152,12 +152,33 @@
     <div class="field">
       <label for="provider">翻譯供應商</label>
       <select id="provider">
+        <option value="openai">OpenAI · GPT-6 系列</option>
         <option value="gemini">Google Gemini — 可與上面同一把金鑰共用</option>
         <option value="claude">Anthropic Claude — 需要另一把金鑰</option>
       </select>
       <p class="hint" id="providerHint"></p>
     </div>
 
+    <div class="field" id="openaiFields" hidden>
+      <label for="translatorProfile">翻譯模型</label>
+      <select id="translatorProfile">
+        <option value="sol">GPT-6.2 Sol · 中等推理</option>
+        <option value="engineering">GPT-6.2 Sol · 高推理（工程）</option>
+        <option value="terra">GPT-6.1 Terra · 中等推理（經濟）</option>
+        <option value="astra">GPT-6.3 Astra · 高推理</option>
+      </select>
+      <label for="delivery">多頁翻譯</label>
+      <select id="delivery"><option value="batch">Batch · 24 小時時窗</option><option value="single">逐頁即時</option></select>
+      <label><input type="checkbox" id="reviewEnabled"> 顯示獨立審查工具（另行授權）</label>
+      <label for="reviewProfile">審查模型</label>
+      <select id="reviewProfile">
+        <option value="astra">GPT-6.3 Astra · 高推理</option>
+        <option value="engineering">GPT-6.2 Sol · 高推理</option>
+        <option value="sol">GPT-6.2 Sol · 中等推理</option>
+        <option value="terra">GPT-6.1 Terra · 中等推理</option>
+      </select>
+      <p class="hint">單頁與重譯使用即時預覽。試驗上限 US$0.32，預設不送出。OpenAI 金鑰僅由本機服務管理。</p>
+    </div>
     <div class="field" id="geminiFields">
       <label for="kGemini">Gemini API 金鑰<span class="label-note">（可留空）</span></label>
       <div class="input-wrap">

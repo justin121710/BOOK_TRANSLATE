@@ -172,6 +172,7 @@ export async function deleteProject(id) {
   for (const store of ['pages', 'blocks', 'figures', 'glossary']) {
     await delBy(store, 'projectId', id);
   }
+  await del('meta', 'sol-job:' + id);
   await del('projects', id);
 }
 

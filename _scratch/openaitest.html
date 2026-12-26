@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>OpenAI 離線驗證</title>
+<pre id="log"></pre>
+<script type="module">
+  import * as db from '../src/state/db.js';
+  import { settings, migrateProvider } from '../src/state/settings.js';
+  import { plan } from '../src/openai/plan.mjs';
+  import { snapshot, apply, inspect, keyFor, rpc } from '../src/api/openai.js';
+  import { currentModel, estimateBatch, providerReady, translatePage } from '../src/translate/index.js';
+  import { workspace } from '../src/views/openai.js';
+  const out = document.querySelector('#log');
+  const check = (ok, name) => {
+    if (!ok) throw Error(name);
+    out.textContent += '✓ ' + name + '\n';
+  };
+  const rejects = async (fn, name) => {
+    try {
+      await fn();
+    } catch {
+      check(true, name);
+      return;
+    }
+    throw Error(name);
+  };
+  const original = window.fetch;
+  const keys = ['provider', 'translatorProfile', 'delivery', 'reviewProfile', 'reviewEnabled'];
+  const saved = keys.map((k) => localStorage.getItem('bt.' + k));
+  const p = await db.createProject('離線回歸');
+  try {
+    let calls = 0;
+    window.fetch = async (url, init) => {
+      if (url !== '/api/openai' || init.method !== 'POST' || init.headers['x-bt-session'] !== 'fixture')
+        throw Error('unexpected request');
+      calls++;
+      const { data } = JSON.parse(init.body);
+      return Response.json({
+        job: data.job,
+        project: data.project,
+        status: 'completed',
+        unresolved: false,
+        knownUSD: 0.01,
+        results: plan(data).jobs.map((j) => ({
+          key: j.key,
+          state: 'staged',
+          result: {
+            glossary: [{ ja: '支承', zh: '支承' }],
+            blocks: j.blocks.map((b) => ({ id: b.id, translation: '支承反力為 10 kN。', kind: 'body' })),
+          },
+        })),
+      });
+    };
+    settings.provider = 'claude';
+    migrateProvider(true);
+    check(settings.provider === 'claude', '保留既有供應商');
+    localStorage.removeItem('bt.provider');
+    migrateProvider(true);
+    check(settings.provider === 'gemini', '舊專案沿用預設');
+    settings.provider = 'openai';
+    settings.translatorProfile = 'sol';
+    settings.delivery = 'batch';
+    check(currentModel() === 'gpt-6.2-sol' && providerReady(), 'Sol 預覽');
+    const pages = [0, 1].map((index) => ({
+      id: db.uid('page'),
+      index,
+      projectId: p.id,
+      status: 'ocr',
+      procW: 600,
+      procH: 900,
+    }));
+    const blocks = pages.map((page) => ({
+      id: db.uid('b'),
+      pageId: page.id,
+      projectId: p.id,
+      order: 0,
+      bbox: [80, 200, 250, 30],
+      fontSize: 22,
+      kind: 'body',
+      srcText: '支承反力は 10 kN である。',
+    }));
+    await db.putMany('pages', pages);
+    await db.putMany('blocks', blocks);
+    const s = await snapshot(p, pages);
+    const { summary } = plan(s.data);
+    check(summary.requests === 2 && summary.mode === 'batch' && summary.reserve <= 0.32, '多頁預覽');
+    check((await estimateBatch(pages)).cost > 0, '非 Claude 成本');
+    const one = await snapshot(p, [pages[0]], { block: blocks[0], instruction: '簡潔' });
+    check(one.data.mode === 'single' && plan(one.data).jobs[0].body.input.includes('簡潔'), '單塊重譯');
+    await workspace(p, pages);
+    check(
+      document.querySelector('.sol-preview').textContent.includes('gpt-6.2-sol') && !calls,
+      '預覽零請求',
+    );
+    document.querySelector('.sol-preview').close();
+    await rejects(() => translatePage(pages[0]), '無隱式回退');
+    if (location.hostname === '127.0.0.1' && location.protocol === 'http:') {
+      const r = await rpc('start', s.data, 'fixture');
+      check(calls === 1 && inspect(s, r).edits.length === 2, '同源攔截及分頁');
+      const bad = structuredClone(r);
+      bad.results[0].result.blocks[0].translation = '支承反力為 100 kN。';
+      await rejects(() => inspect(s, bad), '數值異動');
+      await db.put('meta', { key: keyFor(p.id), snapshot: s });
+      await db.put('blocks', { ...blocks[1], dstText: '手改' });
+      await rejects(() => apply(s, r), '保護人工修改');
+      check((await db.get('blocks', blocks[0].id)).dstText == null, '無局部寫入');
+      await db.put('blocks', blocks[1]);
+      await apply(s, r);
+      await rejects(() => apply(s, r), '重複寫入拒絕');
+      check((await db.get('projects', p.id)).spend.usd === 0.01, '記帳一次');
+      const done = await db.getBy('pages', 'projectId', p.id);
+      check(
+        done.every((page) => page.status === 'translated'),
+        '兩頁一次完成',
+      );
+      settings.reviewProfile = 'astra';
+      const a = await snapshot(p, [done[0]], { audit: true });
+      check(plan(a.data).summary.model === 'gpt-6.3-astra' && calls === 1, '獨立審查不自動請求');
+    } else {
+      await rejects(() => rpc('start', s.data, 'fixture'), '靜態站拒送');
+    }
+    settings.provider = 'gemini';
+    check(currentModel() === settings.geminiModel, '切回 Gemini');
+    settings.provider = 'claude';
+    check(currentModel() === settings.model, '切回 Claude');
+    document.title = 'PASS';
+  } catch (e) {
+    out.textContent += e.stack;
+    document.title = 'FAIL';
+  } finally {
+    window.fetch = original;
+    keys.forEach((k, i) =>
+      saved[i] === null ? localStorage.removeItem('bt.' + k) : localStorage.setItem('bt.' + k, saved[i]),
+    );
+    await db.deleteProject(p.id);
+  }
+</script>

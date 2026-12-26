@@ -4,7 +4,7 @@
 
 /* 和 src/version.js 的 VERSION 保持一致。改程式時兩邊要一起改，
    否則使用者的裝置會繼續吃舊快取。 */
-const VERSION = '2026.11.16-6';
+const VERSION = '2026.12.26-sol-v2';
 const SHELL = 'shell-' + VERSION;
 const RUNTIME = 'runtime-' + VERSION;
 
@@ -59,6 +59,12 @@ const SHELL_FILES = [
   './src/views/review.js',
   './src/views/glossary.js',
   './src/views/settings.js',
+  './src/api/openai.js',
+  './src/views/openai.js',
+  './src/openai/prices.mjs',
+  './src/openai/plan.mjs',
+  './src/openai/batch.mjs',
+  './src/openai/adapter.mjs',
   './src/version.js',
 ];
 
@@ -93,6 +99,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
 
   // API 呼叫絕對不進快取：回應含金鑰授權結果，而且一定要即時
+  if (url.pathname.startsWith('/api/') || url.hostname === 'api.openai.com' || url.hostname === 'generativelanguage.googleapis.com') return;
   if (url.hostname === 'api.anthropic.com' || url.hostname === 'vision.googleapis.com') return;
 
   // 同源：網路優先，離線才回快取。開發時才不會一直拿到舊檔。

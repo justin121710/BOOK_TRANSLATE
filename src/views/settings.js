@@ -31,10 +31,28 @@ export default function settingsView(root) {
 
   /* ---------- 供應商切換 ---------- */
 
+  for (const key of ['translatorProfile', 'reviewProfile', 'reviewEnabled', 'delivery']) {
+    const input = $(key);
+    const field = input.type === 'checkbox' ? 'checked' : 'value';
+    input[field] = settings[key];
+    input.onchange = () => {
+      settings[key] = input[field];
+      $('reviewProfile').disabled = !settings.reviewEnabled;
+    };
+  }
+  $('reviewProfile').disabled = !settings.reviewEnabled;
   function paintProvider() {
     const isGemini = provider.value === 'gemini';
     $('geminiFields').hidden = !isGemini;
-    $('claudeFields').hidden = isGemini;
+    $('claudeFields').hidden = provider.value !== 'claude';
+    const openai = provider.value === 'openai';
+    $('openaiFields').hidden = !openai;
+    $('testKeys').hidden = openai;
+    if (openai) {
+      $('providerHint').textContent = '僅預覽。靜態站不提供付費呼叫，送出需要本機配對與本人確認。';
+      $('privacyNote').textContent = 'OCR 仍使用 Google Vision。OpenAI 翻譯僅在授權後傳送文字與版面資料。';
+      return;
+    }
     // 兩家在「無法限制來源」這點上是打平的，別把 Gemini 講得比較安全
     $('providerHint').textContent = isGemini
       ? '有免費額度，帳號你已經有了。金鑰通常要另外申請一把，且無法設來源限制。'
@@ -129,6 +147,7 @@ export default function settingsView(root) {
   mClaude.addEventListener('change', () => { settings.model = mClaude.value; });
 
   $('testKeys').addEventListener('click', async (e) => {
+    if (provider.value === 'openai') return;
     commit();   // 測試打的是輸入框裡的值，使用者不必先按儲存
 
     e.target.disabled = true;
@@ -139,7 +158,7 @@ export default function settingsView(root) {
         const models = await gemini.ping();
         return `可用，找到 ${models.length} 個模型`;
       }));
-    } else {
+    } else if (settings.provider === 'claude') {
       jobs.push(probe('cStat', 'Claude', () => claude.ping()));
     }
     await Promise.all(jobs);

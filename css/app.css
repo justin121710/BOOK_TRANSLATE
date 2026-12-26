@@ -815,3 +815,11 @@ mark {
 .tool-options label { display: block; margin-top: 10px; }
 .tool-primary { width: 100%; justify-content: center; }
 .tool-library { margin-top: 36px; }
+
+#openaiFields select { display:block; width:100%; margin:.4rem 0 1rem; }
+#openaiFields label { display:block; margin-top:.75rem; }
+.sol-preview { width:min(94vw,36rem); max-height:85dvh; padding:1.25rem; overflow:auto; }
+.sol-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.6; }
+.sol-preview summary { padding:.6rem 0; cursor:pointer; overflow-wrap:anywhere; }
+.sol-preview .row-gap { margin-top:1rem; flex-wrap:wrap; }
+.sol-warning { color:var(--danger); }

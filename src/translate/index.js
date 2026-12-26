@@ -1,5 +1,6 @@
 /* 一頁的翻譯流程：分類 + 翻譯 + 收詞彙，一次往返。 */
 
+import { profiles, cost as openCost, limit } from '../openai/prices.mjs';
 import * as db from '../state/db.js';
 import { settings } from '../state/settings.js';
 import { messages, ClaudeError } from '../api/claude.js';
@@ -13,13 +14,15 @@ import { targetLabel } from './languages.js';
 import { markPageNumbers } from '../ocr/pagenum.js';
 
 /**
- * 兩家供應商的差異只在這一層：送出去、拿回結構化結果、回報用量。
+ * 舊供應商的單頁差異在這一層：送出去、拿回結構化結果、回報用量。
  * 上層的分類、詞彙表、錯誤處理完全共用。
  *
  * @returns {Promise<{result: object, usage: object, cost: number}>}
  *   result 的形狀為 { blocks: [...], glossary: [...] }
  */
 async function askModel(userMessage, { maxTokens = 8000, signal, target } = {}) {
+  if (settings.provider === 'openai') throw new Error('請使用 OpenAI 預覽與核對流程');
+  if (!['claude','gemini'].includes(settings.provider)) throw new Error('未知供應商');
   const purpose = `\n\n本次目標語言：${targetLabel(target)}。translation 和術語譯法一律使用這個目標語言。`;
   if (settings.provider === 'gemini') {
     const r = await gemini.generate({
@@ -67,11 +70,15 @@ async function askModel(userMessage, { maxTokens = 8000, signal, target } = {}) 
 
 /** 目前供應商的模型代號，用於顯示與費用估算。 */
 export function currentModel() {
+  if (settings.provider === 'openai') return profiles[settings.translatorProfile]?.[0];
+  if (!['claude','gemini'].includes(settings.provider)) throw new Error('未知供應商');
   return settings.provider === 'gemini' ? settings.geminiModel : settings.model;
 }
 
-/** 目前供應商是否已備妥金鑰。 */
+/** 能否進入翻譯流程。OpenAI 只開放預覽，送出另行授權。 */
 export function providerReady() {
+  if (settings.provider === 'openai') return Object.hasOwn(profiles, settings.translatorProfile);
+  if (!['claude','gemini'].includes(settings.provider)) return false;
   return settings.provider === 'gemini'
     ? Boolean(gemini.keyOf())
     : Boolean(settings.claudeKey);
@@ -83,6 +90,7 @@ export function providerReady() {
  * @param {{force?: boolean, signal?: AbortSignal, bookName?: string, tail?: string}} opts
  */
 export async function translatePage(page, opts = {}) {
+  if (settings.provider === 'openai') throw new Error('請使用 OpenAI 預覽與核對流程');
   const blocks = (await db.getBy('blocks', 'pageId', page.id))
     .sort((a, b) => a.order - b.order);
 
@@ -214,6 +222,7 @@ export async function tailOf(page, chars = 200) {
  * 詞彙表要靠前一頁的結果累積，平行跑會讓同一個人名在不同頁各自決定譯法。
  */
 export async function translatePages(pages, opts = {}) {
+  if (settings.provider === 'openai') throw new Error('請使用 OpenAI 預覽與核對流程');
   const out = { done: 0, failed: 0, cost: 0, translated: 0, errors: [] };
   let tail = '';
 
@@ -275,7 +284,7 @@ export async function retranslateBlock(block, { instruction = '', signal } = {})
 
 /** 事前估算整批的花費，給確認對話框用。 */
 export async function estimateBatch(pages) {
-  let input = 0, output = 0, blockCount = 0;
+  let input = 0, output = 0, blockCount = 0, preview = 0;
   const projectId = pages[0]?.projectId;
   const terms = projectId ? glossary.trim(await glossary.load(projectId)) : [];
 
@@ -287,9 +296,14 @@ export async function estimateBatch(pages) {
     const t = estimateTokens(blocks, terms);
     input += t.input;
     output += t.output;
+    if (settings.provider === 'openai') {
+      if(t.output > limit) throw new Error('單頁超出試驗輸出限制');
+      preview += openCost({input_tokens:t.input,output_tokens:t.output},currentModel(),pages.length>1 && settings.delivery==='batch');
+    }
   }
   let cost;
-  if (settings.provider === 'gemini') {
+  if (settings.provider === 'openai') cost = preview;
+  else if (settings.provider === 'gemini') {
     const p = gemini.priceOf(settings.geminiModel);
     cost = (input / 1e6) * p.in + (output / 1e6) * p.out;
   } else {

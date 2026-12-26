@@ -9,7 +9,8 @@ const DEFAULTS = {
   pdfUploadLimitMB: 30,
   claudeKey: '',
   // 'gemini' 可與 Vision 共用同一把 Google 金鑰；'claude' 需要另一把 Anthropic 金鑰
-  provider: 'gemini',
+  provider: 'openai',
+  translatorProfile: 'sol', delivery: 'batch', reviewProfile: 'astra', reviewEnabled: false,
   geminiKey: '',              // 留空就沿用 googleKey
   geminiModel: 'gemini-2.5-flash',
   model: 'claude-opus-5',
@@ -20,6 +21,14 @@ const DEFAULTS = {
   minFontScale: 0.08,     // 溢框時字級可縮到原字高的幾成
   onboarded: false,
 };
+
+export function migrateProvider(hasProjects) {
+  try {
+    if (localStorage.getItem(NS + 'provider') !== null) return;
+    const legacy = hasProjects || Object.keys(localStorage).some(k => k.startsWith(NS));
+    write('provider', legacy ? 'gemini' : 'openai');
+  } catch { /* no local storage */ }
+}
 
 function read(key) {
   try {
@@ -58,7 +67,7 @@ export function missingKeys() {
   if (read('provider') === 'gemini') {
     // Gemini 沒填就沿用 Vision 那把，所以只要 googleKey 有值就算齊了
     if (!read('geminiKey') && !read('googleKey')) out.push('Gemini');
-  } else if (!read('claudeKey')) {
+  } else if (read('provider') === 'claude' && !read('claudeKey')) {
     out.push('Anthropic Claude');
   }
   return out;

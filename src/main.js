@@ -1,3 +1,4 @@
+import { migrateProvider } from './state/settings.js';
 import { route, start } from './ui/router.js';
 import { toast, bad } from './ui/toast.js';
 import * as dbmod from './state/db.js';
@@ -31,6 +32,7 @@ addEventListener('unhandledrejection', (e) => {
 async function boot() {
   try {
     await dbmod.open();
+    migrateProvider((await dbmod.listProjects()).length > 0);
   } catch (e) {
     bad('無法開啟本機資料庫：' + e.message);
   }
