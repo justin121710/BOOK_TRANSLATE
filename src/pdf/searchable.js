@@ -242,7 +242,8 @@ export async function makeSearchablePdf(file, {
       const unsupported = new Set(missing);
       pdf.registerFontkit(fontkit);
       const fontBytes = await subsetFont(await loadFont(fontId), chars);
-      const font = await pdf.embedFont(fontBytes, { subset: false });
+      // 隱形文字只需 Unicode 對應。locl 可能將 7 換成沒有 ToUnicode 的異體字形。
+      const font = await pdf.embedFont(fontBytes, { subset: false, features: { locl: false } });
       for (const { page, number, words } of overlays) {
         signal?.throwIfAborted();
         if (writeWords(page, words, font, unsupported)) addedPages++;

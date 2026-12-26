@@ -147,7 +147,8 @@ export async function subsetFont(fontBytes, chars) {
   const codepoints = new Set();
   for (const s of chars) for (const ch of String(s)) codepoints.add(ch.codePointAt(0));
   // 這些一定要留：.notdef 以外，空白與換行在排版時會被查詢寬度
-  for (const ch of ' 　') codepoints.add(ch.codePointAt(0));
+  // 保留有輪廓的漢字，避免純英文子集以空白字形結尾，fontkit 讀取 glyf 越界。
+  for (const ch of ' 　一') codepoints.add(ch.codePointAt(0));
 
   const ptr = ex.malloc(fontBytes.byteLength);
   // malloc 可能讓 wasm memory 長大，heap view 一定要在 malloc 之後才取
